@@ -2,7 +2,22 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Development status — 2026-08-26 (keep this section current when work lands)
+## Development status — 2026-12-29 (keep this section current when work lands)
+
+**Two wrong totals in the Excel SUMMARY sheet fixed (2026-12-29).** (1) The
+template still carried its original fixed total at row 196 (January 2023),
+never deleted when the exporter began writing its own total under the data
+(`0d8f6a7`, February 2023). It summed the data AND the new total, so on every
+project it showed exactly twice the real figures, and it stretched the sheet
+from 4 printed pages to 16. Row 196 is gone from `template.xlsx`. (2) The NET
+total counted Footing, Column, Stair and Styrofoam as 0; it now includes them
+(rule: "GROSS vs NET volume" under Conventions and gotchas). Both were found
+on a field run of the full flow (270 solids, every element's volume and area
+recomputed independently from the exported IFC). Also settled there: the
+checkup's "stamping QTO_STABLE_ID ... did not commit" warnings are FALSE
+alarms - `CommitChanges()` returns false, yet all 270 stamps landed and every
+`IfcGlobalId` derives from the original file id. The log line itself is still
+misleading and not fixed.
 
 **Source model relocated (2026-09-09).** The Sunbreak concrete model every
 test starts from now lives in the sibling folder
@@ -615,6 +630,7 @@ The old compiled installer (`QTO_Tool_Setup/`, an Inno Setup exe with no source,
 - `QTO_Tool.csproj` is SDK-style WPF targeting net48 with `PackageReference`: build with `dotnet build QTO_Tool\QTO_Tool.csproj -c Release` on Windows (any .NET 8+ SDK; the `Microsoft.NETFramework.ReferenceAssemblies` package supplies the net48 targeting pack, so nothing else needs to be installed). Output goes to `QTO_Tool\bin\<Configuration>\net48\`. Windows-only: on a Mac you can edit code but not compile or run it (the Windows Desktop SDK rejects `UseWPF` builds on non-Windows with NETSDK1100).
 - `<TargetExt>.rhp</TargetExt>` names the output assembly `QTO_Tool.rhp` (the Rhino plugin extension) directly — there is no post-build rename. Load it in Rhino via Options > Plug-ins, then run the `RunQTO` command.
 - The Excel export uses **ClosedXML**, not Excel COM automation: desktop Excel is not required and is never launched. The old `EmbedExcelInteropTypes` csproj target, the `Microsoft.Office.Interop.Excel` PIA and the explicit `Microsoft.CSharp` reference it needed are all gone — do not reintroduce them.
+- After editing a file that `Resources.resx` links to (`Resources/Excel/template.xlsx`), build with `--no-incremental`: the incremental build reuses the cached `.resources` in `obj` and silently embeds the OLD file (caught 2026-12-29). CI builds a clean checkout and is not affected.
 - References RhinoCommon 7.28 (Rhino 7). It also loads in Rhino 8 on Windows (fallback if IFC export misbehaves there: `SetDotNetRuntime` > NETFramework), never on Rhino 8 for Mac. Full assessment and the stale-installer situation: `docs/rhino8-compat.md`. The Rhino 8 modernization plan is tracked in issue #3.
 - **The planned multi-target is `net48;net8.0-windows`** — *not* net7.0-windows (out of support, and no longer what Rhino 8.20+ runs) and not net10.0 (McNeel recommends net8.0 even for Rhino 9, whose RhinoCommon NuGet ships only net48 + net8.0). Dropping Rhino 7 is deliberately *not* part of this: multi-targeting keeps it for the price of one extra TFM. Rationale and sources: `docs/rhino8-compat.md`.
 - There are no tests and no linting.
@@ -741,5 +757,6 @@ rejected as off-brand:
 
 - Layer names are `_`-separated; `nameAbb` shown everywhere is the first two segments. Quantities are rounded to 2 decimals at computation time, inside template constructors.
 - Units: volumes convert to cubic yards for ft/in models (`Methods.SetVolumeConversionFactor`); areas and lengths convert to ft²/ft for inch models (`SetAreaConversionFactor`/`SetLengthConversionFactor`, applied inside the template constructors); other model units pass through unconverted in all three.
+- **GROSS vs NET volume** (rule set 2026-12-29): NET is the concrete actually poured - the solid's own volume, for slabs also minus the overlap with beams. GROSS is the same solid with its openings filled back in. Slab, Wall, Beam, Curb and Continuous Footing compute both. Footing, Column, Stair and Styrofoam compute only the solid's own volume and show it under GROSS; the Excel export copies it into NET (`ExcelWorkbookWriter.FillMissingNetVolumes`) so the NET total covers every element. The UI result tables and the IFC `QTO Properties` still carry only GROSS for those four. Known limit: a through-hole in one of those four is not filled back in, so its GROSS reads low while its NET stays right.
 - Comparing floats: `FindFloor` has no tolerance/tie-breaking; duplicate floor elevations silently collapse in the dictionary (elevation is the key), and duplicate floor *names* are allowed.
 - `RunQTO.doc` can go stale if the user switches documents; some paths re-fetch `RhinoDoc.ActiveDoc`, others don't.

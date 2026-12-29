@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Development status — 2026-12-29 (keep this section current when work lands)
 
-**Two wrong totals in the Excel SUMMARY sheet fixed (2026-12-29).** (1) The
+**Two wrong totals in the Excel SUMMARY sheet fixed (2026-12-29, PR #22,
+shipped in v1.3.1).** (1) The
 template still carried its original fixed total at row 196 (January 2023),
 never deleted when the exporter began writing its own total under the data
 (`0d8f6a7`, February 2023). It summed the data AND the new total, so on every

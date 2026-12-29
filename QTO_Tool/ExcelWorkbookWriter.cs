@@ -22,17 +22,19 @@ namespace QTO_Tool
         internal const string NumberFormat = "#,#.00";
         internal const string NameAbbreviationHeader = "NAME ABB.";
         internal const string FloorHeader = "FLOOR";
+        internal const string GrossVolumeHeader = "GROSS VOLUME";
+        internal const string NetVolumeHeader = "NET VOLUME";
 
         internal static readonly List<string> SummarySheetHeaders = new List<string>
         {
-            "COUNT", NameAbbreviationHeader, "GROSS VOLUME", "NET VOLUME", "BOTTOM AREA", "OPENING AREA",
+            "COUNT", NameAbbreviationHeader, GrossVolumeHeader, NetVolumeHeader, "BOTTOM AREA", "OPENING AREA",
             "TOP AREA", "SIDE AREA", "END AREA", "SIDE-1", "SIDE-2", "EDGE AREA", "TREAD AREA",
             "RISER AREA", "TREAD COUNT", "LENGTH", "HEIGHT", "PERIMETER", "OPENING PERIMETER"
         };
 
         internal static readonly List<string> ProjectSheetHeaders = new List<string>
         {
-            "COUNT", NameAbbreviationHeader, FloorHeader, "GROSS VOLUME", "NET VOLUME", "BOTTOM AREA", "OPENING AREA",
+            "COUNT", NameAbbreviationHeader, FloorHeader, GrossVolumeHeader, NetVolumeHeader, "BOTTOM AREA", "OPENING AREA",
             "TOP AREA", "SIDE AREA", "END AREA", "SIDE-1", "SIDE-2", "EDGE AREA", "TREAD AREA",
             "RISER AREA", "TREAD COUNT", "LENGTH", "HEIGHT", "PERIMETER", "OPENING PERIMETER"
         };
@@ -64,6 +66,7 @@ namespace QTO_Tool
                 IXLWorksheet summarySheet = workBook.Worksheet(1);
                 IXLWorksheet projectSheet = workBook.Worksheet(2);
 
+                FillMissingNetVolumes(model);
                 FillProjectSheet(projectSheet, model);
                 FillSummarySheet(summarySheet, model);
 
@@ -83,6 +86,31 @@ namespace QTO_Tool
                 workBook.CalculateMode = XLCalculateMode.Auto;
 
                 workBook.SaveAs(savePath);
+            }
+        }
+
+        /// <summary>
+        /// Footing, Column, Stair and Styrofoam measure one volume - the solid's own,
+        /// by the same formula every other type reports as NET - but their tables show
+        /// it only under GROSS VOLUME. Left at the "-" marker, SUMMARY's SUMIF counted
+        /// them as 0 and the NET total silently missed them.
+        /// </summary>
+        private static void FillMissingNetVolumes(ExportModel model)
+        {
+            int grossColumn = model.ProjectHeaders.IndexOf(GrossVolumeHeader);
+            int netColumn = model.ProjectHeaders.IndexOf(NetVolumeHeader);
+
+            if (grossColumn < 0 || netColumn < 0)
+            {
+                return;
+            }
+
+            foreach (object[] row in model.ProjectRows)
+            {
+                if (Equals(row[netColumn], "-") && row[grossColumn] is double)
+                {
+                    row[netColumn] = row[grossColumn];
+                }
             }
         }
 
